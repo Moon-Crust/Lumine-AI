@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lumina AI Engine</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-base: #f0f4f8; --glass: rgba(255, 255, 255, 0.75); --glass-border: rgba(255, 255, 255, 0.9);
+            --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.05); --text-main: #0f172a; --text-muted: #64748b;
+            --accent: #3b82f6; --accent-bg: rgba(59, 130, 246, 0.1);
+            --sidebar-width: 280px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg-base); background-size: cover; background-position: center; background-attachment: fixed; color: var(--text-main); height: 100vh; display: flex; overflow: hidden; }
+        
+        .bg-blobs { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+        .blob { position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.4; animation: float 20s infinite alternate ease-in-out; }
+        .blob-1 { width: 600px; height: 600px; background: #bae6fd; top: -10%; left: -10%; }
+        .blob-2 { width: 500px; height: 500px; background: #fbcfe8; bottom: -10%; right: -10%; animation-delay: -7s; }
+        .blob-3 { width: 400px; height: 400px; background: #ddd6fe; top: 40%; left: 40%; animation-delay: -14s; }
+        @keyframes float { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(50px, 50px) scale(1.1); } 100% { transform: translate(-20px, 20px) scale(0.95); } }
+        
+        .glass { background: var(--glass); backdrop-filter: blur(24px); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); }
+        
+        .sidebar { 
+            width: var(--sidebar-width); height: 100vh; padding: 24px; display: flex; flex-direction: column; 
+            border-right: 1px solid rgba(255,255,255,0.5); z-index: 1000; position: relative; isolation: isolate; flex-shrink: 0; 
+            transition: transform 0.3s ease;
+        }
+        .logo { font-size: 1.5rem; font-weight: 700; color: var(--accent); margin-bottom: 32px; display: flex; align-items: center; gap: 10px; }
+        .nav-item { padding: 12px 16px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-weight: 500; transition: all 0.2s; margin-bottom: 8px; }
+        .nav-item:hover { background: rgba(255,255,255,0.5); color: var(--text-main); }
+        .nav-item.active { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+        
+        .main-content { flex: 1; display: flex; flex-direction: column; height: 100vh; position: relative; z-index: 1; overflow: hidden; min-width: 0; }
+        .view { flex: 1; display: none; flex-direction: column; padding: 32px; overflow-y: auto; }
+        .view.active { display: flex; }
+        
+        .view-header { margin-bottom: 24px; }
+        .view-header h2 { font-size: 1.8rem; font-weight: 700; margin-bottom: 8px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 800px; }
+        .form-group { display: flex; flex-direction: column; gap: 8px; }
+        .form-group.full { grid-column: span 2; }
+        label { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+        input, textarea, select { width: 100%; padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.05); background: rgba(255,255,255,0.8); font-size: 0.95rem; outline: none; transition: border 0.2s; }
+        input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }
+        
+        .btn { padding: 12px 24px; border-radius: 12px; border: none; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s; font-size: 0.95rem; }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-secondary { background: rgba(255,255,255,0.8); color: var(--text-main); border: 1px solid rgba(0,0,0,0.1); }
+        .btn:active { transform: scale(0.98); }
+        
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 24px; }
+        .char-card { padding: 20px; border-radius: 20px; cursor: pointer; transition: all 0.3s; display: flex; flex-direction: column; align-items: center; text-align: center; position: relative; }
+        .char-card:hover { transform: translateY(-5px); box-shadow: 0 12px 24px rgba(0,0,0,0.08); }
+        .char-card.selected { border: 2px solid var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }
+        .char-avatar { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; margin-bottom: 16px; border: 3px solid white; }
+        
+        .delete-btn {
+            position: absolute; top: 8px; right: 8px; background: rgba(239, 68, 68, 0.15); color: #ef4444; border: none;
+            width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.2s; z-index: 10; font-size: 0.8rem;
+        }
+        .delete-btn:hover { background: #ef4444; color: white; }
+        
+        .chat-layout { flex: 1; display: flex; flex-direction: column; max-width: 1000px; margin: 0 auto; width: 100%; height: 100%; }
+        .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
+        .msg { max-width: 85%; display: flex; gap: 12px; }
+        .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+        .msg-avatar { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; object-fit: cover; }
+        .msg-bubble { padding: 12px 16px; border-radius: 16px; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.05); font-size: 0.95rem; line-height: 1.5; word-wrap: break-word; overflow-wrap: break-word; }
+        .msg.user .msg-bubble { background: var(--accent); color: white; border-bottom-right-radius: 4px; }
+        .msg:not(.user) .msg-bubble { border-bottom-left-radius: 4px; }
+        .msg-name { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
+        .msg.user .msg-name { text-align: right; color: rgba(255,255,255,0.8); }
+        
+        .msg-bubble img { max-width: 100%; height: auto; border-radius: 12px; margin: 8px 0; display: block; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .msg-bubble p { margin-bottom: 8px; }
+        .msg-bubble p:last-child { margin-bottom: 0; }
+        .msg-bubble a { text-decoration: underline; }
+        .msg.user .msg-bubble a { color: #e0e7ff; }
+
+        .msg-bubble .scene-image {
+            max-width: 100%; height: auto; max-height: 50vh; object-fit: contain; border-radius: 12px;
+            margin-top: 12px; display: block; box-shadow: 0 4px 12px rgba(0,0,0,0.08); background: #f1f5f9;
+        }
+        
+        .chat-input-area { padding: 16px; display: flex; gap: 12px; border-top: 1px solid rgba(255,255,255,0.5); position: relative; background: rgba(255,255,255,0.3); }
+        
+        .typing-indicator { display: flex; gap: 4px; padding: 8px 12px; align-items: center; }
+        .typing-indicator span { width: 8px; height: 8px; background: #94a3b8; border-radius: 50%; animation: bounce 1.4s infinite ease-in-out; }
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); opacity: 0.5; } 40% { transform: scale(1); opacity: 1; } }
+        
+        .settings-card { max-width: 600px; padding: 24px; border-radius: 20px; margin-bottom: 20px; }
+        .empty-state { grid-column: 1/-1; text-align: center; padding: 60px 20px; color: var(--text-muted); }
+
+        .mobile-menu-btn { display: none; position: fixed; top: 15px; left: 15px; z-index: 2000; background: white; border-radius: 50%; width: 40px; height: 40px; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.1); cursor: pointer; }
+        .sidebar-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); z-index: 999; backdrop-filter: blur(2px); }
+
+        .switch { position: relative; display: inline-block; width: 50px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 24px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--accent); }
+        input:checked + .slider:before { transform: translateX(26px); }
+        .msg-actions { display: flex; gap: 8px; margin-top: 4px; justify-content: flex-end; }
+        .msg-action-btn { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.8rem; padding: 4px 6px; border-radius: 4px; transition: all 0.2s; opacity: 0.6; }
+        .msg-action-btn:hover { background: rgba(0,0,0,0.05); color: var(--accent); opacity: 1; }
+        .edit-textarea { width: 100%; min-height: 60px; padding: 8px; border-radius: 8px; border: 1px solid var(--accent); font-family: inherit; font-size: 0.95rem; resize: vertical; outline: none; background: rgba(255,255,255,0.9); }
+        @media (max-width: 768px) {
+            :root { --sidebar-width: 260px; }
+            .mobile-menu-btn { display: flex; }
+            .sidebar { position: fixed; left: -100%; top: 0; height: 100%; box-shadow: 10px 0 30px rgba(0,0,0,0.1); z-index: 1500; }
+            .sidebar.open { left: 0; }
+            .sidebar-overlay.open { display: block; }
+            .view { padding: 16px; padding-top: 60px; }
+            .form-grid { grid-template-columns: 1fr; }
+            .form-group.full { grid-column: span 1; }
+            .chat-layout { height: calc(100vh - 60px); }
+            .msg { max-width: 90%; }
+            .card-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+            .char-card { padding: 12px; }
+            .char-avatar { width: 60px; height: 60px; }
+                        /* UPDATED: Lifts the input bar ~2mm and adds a subtle shadow for elevation */
+            .chat-input-area { 
+                padding: 45px; 
+                margin-bottom: 2px;
+                /* Container is now fully transparent - only provides spacing/elevation */
+                background: transparent; 
+                box-shadow: none;
+            }
+            
+            /* Slim background applied directly to the input field */
+            .chat-input-area input {
+                background: rgba(255,255,255,0.85);
+                box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+                border: 1px solid rgba(255,255,255,0.9);
+            }
+            input, textarea { font-size: 16px; }
+        }
+
+        @media (max-width: 480px) {
+            .card-grid { grid-template-columns: 1fr; }
+            .logo span { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-blobs"><div class="blob blob-1"></div><div class="blob blob-2"></div><div class="blob blob-3"></div></div>
+    
+    <div class="mobile-menu-btn" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></div>
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+    <aside class="sidebar glass" id="sidebar">
+        <div class="logo"><i class="fa-solid fa-wand-magic-sparkles"></i> <span>Lumina</span></div>
+        <nav>
+            <div class="nav-item" onclick="switchTab('create', this)"><i class="fa-solid fa-plus"></i> Create</div>
+            <div class="nav-item active" onclick="switchTab('chat', this)"><i class="fa-solid fa-comments"></i> Chat</div>
+            <div class="nav-item" onclick="switchTab('group', this)"><i class="fa-solid fa-users"></i> Group</div>
+            <div class="nav-item" onclick="switchTab('settings', this)"><i class="fa-solid fa-gear"></i> Settings</div>
+        </nav>
+    </aside>
+    
+    <main class="main-content">
+        <section id="view-create" class="view">
+            <div class="view-header"><h2>Character Forge</h2></div>
+            <form id="create-form" class="glass" style="padding: 24px; border-radius: 24px; max-width: 800px;">
+                <div class="form-grid">
+                    <div class="form-group"><label>Name</label><input type="text" id="c-name" required></div>
+                    <div class="form-group"><label>Age</label><input type="text" id="c-age" required></div>
+                    <div class="form-group full"><label>Personality</label><textarea id="c-personality" required rows="3"></textarea></div>
+                    <div class="form-group full"><label>Appearance</label><textarea id="c-appearance" rows="2"></textarea></div>
+                    <div class="form-group full"><label>Backstory</label><textarea id="c-backstory" rows="3"></textarea></div>
+                    <div class="form-group full"><label>Greeting</label><input type="text" id="c-greeting" required></div>
+                    <div class="form-group full"><label>Avatar URL</label><input type="text" id="c-image"></div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top: 24px; width: 100%;"><i class="fa-solid fa-save"></i> Save Character</button>
+            </form>
+        </section>
+        
+        <section id="view-chat" class="view active">
+            <div id="chat-selection" style="display: block;">
+                <div class="view-header"><h2>Active Chats</h2></div>
+                <div id="char-list" class="card-grid"></div>
+            </div>
+            <div id="chat-interface" class="chat-layout" style="display: none;">
+                <div style="padding: 16px; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid rgba(255,255,255,0.5); background: rgba(255,255,255,0.4);">
+                    <button class="btn btn-secondary" onclick="backToList()" style="padding: 8px 12px;"><i class="fa-solid fa-arrow-left"></i></button>
+                    <img id="active-chat-avatar" src="" class="msg-avatar" style="width: 40px; height: 40px;">
+                    <h3 id="active-chat-name" style="margin: 0; font-size: 1.1rem;"></h3>
+                    <button class="btn btn-secondary" onclick="clearChat()" style="margin-left: auto; padding: 8px 12px; color: #ef4444; border-color: rgba(239, 68, 68, 0.2);"><i class="fa-solid fa-trash"></i></button>
+                </div>
+                <div class="chat-messages" id="chat-messages"></div>
+                <div class="chat-input-area">
+                    <input type="text" id="chat-input" placeholder="Type a message..." onkeypress="if(event.key==='Enter') sendChat()" style="flex: 1;">
+                    <button class="btn btn-primary" onclick="sendChat()" style="padding: 12px;"><i class="fa-solid fa-paper-plane"></i></button>
+                </div>
+            </div>
+        </section>
+        
+        <section id="view-group" class="view">
+            <div id="group-list-view" style="display: block;">
+                <div class="view-header" style="display: flex; justify-content: space-between; align-items: center;">
+                    <h2>Groups</h2>
+                    <button class="btn btn-primary" onclick="showNewGroupUI()"><i class="fa-solid fa-plus"></i> New</button>
+                </div>
+                <div id="groups-list" class="card-grid"></div>
+            </div>
+            <div id="new-group-ui" style="display: none; padding-bottom: 100px;">
+                <div class="view-header" style="display: flex; align-items: center; gap: 16px;">
+                    <button class="btn btn-secondary" onclick="cancelNewGroup()" style="padding: 8px 12px;"><i class="fa-solid fa-arrow-left"></i></button>
+                    <h2>Create New Group</h2>
+                </div>
+                <div class="form-group" style="max-width: 400px; margin-bottom: 24px;">
+                    <label>Group Name</label>
+                    <input type="text" id="new-group-name" placeholder="e.g. Weekend Crew">
+                </div>
+                <!-- NEW FEATURE: Group Scenario/Greeting -->
+                <div class="form-group" style="max-width: 800px; margin-bottom: 24px;">
+                    <label>Group Scenario / Greeting (Optional)</label>
+                    <textarea id="new-group-greeting" rows="3" placeholder="e.g. The user walks into the tavern and sees the group arguing over a map... (Leave empty for auto-introductions)"></textarea>
+                </div>
+                <h3 style="margin-bottom: 16px;">Select Members (2+)</h3>
+                <div id="new-group-char-list" class="card-grid"></div>
+                
+                <div id="create-group-btn-container" style="position: sticky; bottom: 20px; z-index: 100; margin-top: 24px; display: none; justify-content: center; padding: 20px 16px; background: rgba(240, 244, 248, 0.85); backdrop-filter: blur(10px); border-top: 1px solid rgba(255,255,255,0.5); box-shadow: 0 -4px 12px rgba(0,0,0,0.05);">
+                    <button id="create-group-btn" class="btn btn-primary" style="width: 100%; max-width: 400px; box-shadow: 0 8px 24px rgba(59, 130, 246, 0.4);" onclick="createGroup()">
+                        <i class="fa-solid fa-check"></i> Create Group
+                    </button>
+                </div>
+            </div>
+            <div id="group-interface" class="chat-layout" style="display: none;">
+                <div style="padding: 16px; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid rgba(255,255,255,0.5); background: rgba(255,255,255,0.4);">
+                    <button class="btn btn-secondary" onclick="backToGroupList()" style="padding: 8px 12px;"><i class="fa-solid fa-arrow-left"></i></button>
+                    <div id="group-header-avatars" style="display: flex; margin-right: 8px;"></div>
+                    <h3 id="active-group-name" style="margin: 0;"></h3>
+                    <button class="btn btn-secondary" onclick="clearGroupChat()" style="margin-left: auto; padding: 8px 12px; color: #ef4444; border-color: rgba(239, 68, 68, 0.2);"><i class="fa-solid fa-trash"></i></button>
+                </div>
+                <div class="chat-messages" id="group-messages"></div>
+                <div class="chat-input-area">
+                    <input type="text" id="group-input" placeholder="Message the group..." onkeypress="if(event.key==='Enter') sendGroupChat()" style="flex: 1;">
+                    <button class="btn btn-primary" onclick="sendGroupChat()" style="padding: 12px;"><i class="fa-solid fa-paper-plane"></i></button>
+                </div>
+            </div>
+        </section>
+        
+        <section id="view-settings" class="view">
+            <div class="view-header"><h2>Engine Configuration</h2></div>
+            
+            <div class="settings-card glass">
+                <h3 style="margin-bottom: 20px;"><i class="fa-solid fa-user"></i> Your Persona</h3>
+                <div class="form-grid">
+                    <div class="form-group full"><label>Name</label><input type="text" id="settings-user-name" placeholder="Your name"></div>
+                    <div class="form-group full"><label>Persona / Traits</label><input type="text" id="settings-user-persona" placeholder="e.g. A brave knight"></div>
+                </div>
+                <button class="btn btn-primary" style="margin-top: 16px;" onclick="savePersona()">Save Persona</button>
+            </div>
+
+            <div class="settings-card glass">
+                <h3 style="margin-bottom: 20px;"><i class="fa-solid fa-image"></i> Narrative Image Generation</h3>
+                <div class="form-grid">
+                    <div class="form-group full" style="flex-direction: row; align-items: center; justify-content: space-between;">
+                        <label style="margin: 0;">Enable Narrative Gen</label>
+                        <label class="switch">
+                            <input type="checkbox" id="settings-narrative-toggle">
+                            <span class="slider round"></span>
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label>Image Provider</label>
+                        <select id="settings-image-provider-select" onchange="fetchImageModelsSettings()">
+                            <option value="openai">OpenAI</option>
+                            <option value="gemini">Google Gemini</option>
+                            <option value="qwen">Qwen (DashScope)</option>
+                            <option value="deepseek">DeepSeek</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Image Model</label>
+                        <div style="display: flex; gap: 8px;">
+                            <select id="settings-image-model-select" style="flex: 1;"><option value="">Select Provider & Fetch</option></select>
+                            <button class="btn btn-secondary" style="padding: 8px 12px;" onclick="fetchImageModelsSettings()"><i class="fa-solid fa-rotate"></i></button>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-primary" style="margin-top: 16px;" onclick="saveImageSettings()">Save Image Settings</button>
+            </div>
+
+            <div class="settings-card glass">
+                <h3 style="margin-bottom: 20px;"><i class="fa-solid fa-microchip"></i> Default Model</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Provider</label>
+                        <select id="settings-provider-select" onchange="fetchModelsSettings()">
+                            <option value="openai">OpenAI</option>
+                            <option value="anthropic">Anthropic</option>
+                            <option value="gemini">Google Gemini</option>
+                            <option value="deepseek">DeepSeek</option>
+                            <option value="qwen">Qwen</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Model</label>
+                        <div style="display: flex; gap: 8px;">
+                            <select id="settings-model-select" style="flex: 1;"><option value="">Select Provider & Fetch</option></select>
+                            <button class="btn btn-secondary" style="padding: 8px 12px;" onclick="fetchModelsSettings()"><i class="fa-solid fa-rotate"></i></button>
+                        </div>
+                    </div>
+                </div>
+                <button class="btn btn-primary" style="margin-top: 16px;" onclick="saveDefaultModel()">Save Default Model</button>
+            </div>
+            <div class="settings-card glass">
+                <h3 style="margin-bottom: 20px;"><i class="fa-solid fa-key"></i> API Keys</h3>
+                <div class="form-grid">
+                    <div class="form-group full"><label>OpenAI Key</label><input type="password" id="key-openai"></div>
+                    <div class="form-group full"><label>Anthropic Key</label><input type="password" id="key-anthropic"></div>
+                    <div class="form-group full"><label>Gemini Key</label><input type="password" id="key-gemini"></div>
+                    <div class="form-group full"><label>DeepSeek Key</label><input type="password" id="key-deepseek"></div>
+                    <div class="form-group full"><label>Qwen Key</label><input type="password" id="key-qwen"></div>
+                </div>
+                <button class="btn btn-primary" style="margin-top: 16px;" onclick="saveKeys()">Save Keys</button>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        marked.setOptions({ breaks: true, gfm: true });
+
+        let characters = [];
+        let groups = [];
+        let activeChatId = null;
+        let chatHistory = [];
+        let activeGroupId = null;
+        let groupHistory = [];
+        let newGroupSelectedIds = new Set();
+        let config = {};
+        let currentProvider = 'openai';
+        let currentModel = '';
+        
+        let activeChatJobId = null;
+        let activeGroupJobId = null;
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+            document.querySelector('.sidebar-overlay').classList.toggle('open');
+        }
+
+        function switchTab(viewName, el) {
+            if(window.innerWidth <= 768) toggleSidebar();
+            
+            document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById(`view-${viewName}`).classList.add('active');
+            if(viewName === 'chat') loadChatList();
+            if(viewName === 'group') {
+                document.getElementById('group-list-view').style.display = 'block';
+                document.getElementById('new-group-ui').style.display = 'none';
+                document.getElementById('group-interface').style.display = 'none';
+                loadGroupsList();
+            }
+        }
+
+        async function initApp() {
+            try {
+                const res = await fetch('/api/config');
+                config = await res.json();
+                currentProvider = config.default_provider || 'openai';
+                currentModel = config.default_model || '';
+                document.getElementById('key-openai').value = config.openai_key || '';
+                document.getElementById('key-anthropic').value = config.anthropic_key || '';
+                document.getElementById('key-gemini').value = config.gemini_key || '';
+                document.getElementById('key-deepseek').value = config.deepseek_key || '';
+                document.getElementById('key-qwen').value = config.qwen_key || '';
+                
+                document.getElementById('settings-user-name').value = config.user_name || '';
+                document.getElementById('settings-user-persona').value = config.user_persona || '';
+                document.getElementById('settings-narrative-toggle').checked = config.narrative_gen_enabled || false;
+                
+                const imgProv = config.image_provider || 'openai';
+                document.getElementById('settings-image-provider-select').value = imgProv;
+                if (config[`${imgProv}_key`]) fetchImageModelsSettings();
+
+                const settingsProviderSelect = document.getElementById('settings-provider-select');
+                if (settingsProviderSelect) {
+                    settingsProviderSelect.value = currentProvider;
+                    if (config[`${currentProvider}_key`]) fetchModelsSettings();
+                }
+                await loadCharacters();
+                await loadGroupsList();
+            } catch(e) { console.error("Init failed", e); }
+        }
+
+        async function loadCharacters() {
+            try {
+                const res = await fetch('/api/characters'); 
+                characters = await res.json();
+            } catch(e) { console.error(e); }
+        }
+
+        async function loadGroupsList() {
+            await loadCharacters();
+            try {
+                const gRes = await fetch('/api/groups');
+                groups = await gRes.json();
+                const list = document.getElementById('groups-list');
+                if(groups.length === 0) { list.innerHTML = `<div class="empty-state">No groups yet. Create one to start chatting!</div>`; return; }
+                list.innerHTML = groups.map(g => {
+                    const memberAvatars = g.members.map(mid => {
+                        const c = characters.find(c => c.id === mid);
+                        return c ? `<img src="${c.image_url}" style="width:30px; height:30px; border-radius:50%; border: 2px solid white; margin-left: -10px;">` : '';
+                    }).join('');
+                    return `
+                        <div class="char-card glass" style="position: relative;">
+                            <button class="delete-btn" onclick="event.stopPropagation(); deleteGroup('${g.id}')"><i class="fa-solid fa-trash"></i></button>
+                            <div onclick="openGroupChat('${g.id}')" style="display: flex; flex-direction: column; align-items: center; width: 100%; cursor: pointer;">
+                                <div style="display: flex; justify-content: center; margin-bottom: 16px; padding-left: 10px;">${memberAvatars}</div>
+                                <h3>${g.name}</h3>
+                                <p>${g.members.length} members</p>
+                            </div>
+                        </div>`;
+                }).join('');
+            } catch(e) { console.error("Load groups fail", e); }
+        }
+
+        async function loadChatList() {
+            await loadCharacters();
+            try {
+                const list = document.getElementById('char-list');
+                if(!list) return;
+                if(characters.length === 0) { list.innerHTML = `<div class="empty-state">No characters created yet.</div>`; return; }
+                list.innerHTML = characters.map(c => `
+                    <div class="char-card glass" style="position: relative;">
+                        <button class="delete-btn" onclick="event.stopPropagation(); deleteCharacter('${c.id}')"><i class="fa-solid fa-trash"></i></button>
+                        <div onclick="openChat('${c.id}')" style="display: flex; flex-direction: column; align-items: center; width: 100%; cursor: pointer;">
+                            <img src="${c.image_url}" class="char-avatar"><h3>${c.name}</h3><p>${c.age} years old</p>
+                        </div>
+                    </div>`).join('');
+            } catch(e) { console.error("Load chat list fail", e); }
+        }
+
+        function showNewGroupUI() {
+            document.getElementById('group-list-view').style.display = 'none';
+            document.getElementById('new-group-ui').style.display = 'block';
+            document.getElementById('new-group-name').value = '';
+            document.getElementById('new-group-greeting').value = '';
+            newGroupSelectedIds.clear();
+            const list = document.getElementById('new-group-char-list');
+            list.innerHTML = characters.map(c => `
+                <div class="char-card glass" onclick="toggleNewGroupSelect('${c.id}', this)">
+                    <img src="${c.image_url}" class="char-avatar"><h3>${c.name}</h3>
+                </div>`).join('');
+            document.getElementById('create-group-btn-container').style.display = 'none';
+        }
+
+        function toggleNewGroupSelect(id, el) {
+            if(newGroupSelectedIds.has(id)) { newGroupSelectedIds.delete(id); el.classList.remove('selected'); } 
+            else { newGroupSelectedIds.add(id); el.classList.add('selected'); }
+            document.getElementById('create-group-btn-container').style.display = newGroupSelectedIds.size >= 2 ? 'flex' : 'none';
+        }
+
+        async function createGroup() {
+            const name = document.getElementById('new-group-name').value.trim();
+            if(!name) { alert("Please enter a group name."); return; }
+            try {
+                const res = await fetch('/api/create_group', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ 
+                        name: name, 
+                        members: Array.from(newGroupSelectedIds),
+                        greeting: document.getElementById('new-group-greeting').value 
+                    })
+                });
+                const data = await res.json();
+                if(data.status === 'success') {
+                    document.getElementById('new-group-ui').style.display = 'none';
+                    document.getElementById('group-list-view').style.display = 'block';
+                    loadGroupsList();
+                } else { alert("Error creating group."); }
+            } catch(e) { alert("Network error."); }
+        }
+
+        function cancelNewGroup() {
+            document.getElementById('new-group-ui').style.display = 'none';
+            document.getElementById('group-list-view').style.display = 'block';
+        }
+
+        async function openGroupChat(groupId) {
+            activeGroupId = groupId;
+            const group = groups.find(g => g.id === groupId);
+            if(!group) return;
+            document.getElementById('group-list-view').style.display = 'none';
+            document.getElementById('group-interface').style.display = 'flex';
+            document.getElementById('active-group-name').innerText = group.name;
+            document.getElementById('group-header-avatars').innerHTML = group.members.map(mid => {
+                const c = characters.find(c => c.id === mid);
+                return c ? `<img src="${c.image_url}" style="width:36px; height:36px; border-radius:50%; border: 2px solid white; margin-left: -10px;">` : '';
+            }).join('');
+            const msgs = document.getElementById('group-messages');
+            msgs.innerHTML = '';
+            try {
+                const res = await fetch(`/api/get_chat_history?chat_id=${groupId}`);
+                const data = await res.json();
+                groupHistory = data.messages || [];
+                
+                // NEW FEATURE: Trigger Group Greeting if history is empty
+                if (groupHistory.length === 0) {
+                    let initialPrompt = "";
+                    if (group.greeting && group.greeting.trim() !== "") {
+                        initialPrompt = group.greeting;
+                        addMessage(initialPrompt, 'Narrator', '', false, 'group-messages');
+                    } else {
+                        initialPrompt = "[System: The user has just joined the group. Introduce yourselves and set the scene.]";
+                        addMessage(initialPrompt, 'Director', '', false, 'group-messages');
+                    }
+                    groupHistory.push({role: 'user', name: 'Narrator', content: initialPrompt});
+                    await processGroupTurn(initialPrompt);
+                                } else {
+                    groupHistory.forEach((msg, index) => { // ✅ FIXED: Added 'index' parameter
+                        const isUser = msg.role === 'user';
+                        const char = characters.find(c => c.name === msg.name);
+                        const avatar = isUser ? '' : (char ? char.image_url : '');
+                        addMessage(msg.content, msg.name || 'Unknown', avatar, isUser, 'group-messages', msg.scene_image, index); // ✅ Now passes valid index
+                    });
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        function backToGroupList() { 
+            document.getElementById('group-list-view').style.display = 'block'; 
+            document.getElementById('group-interface').style.display = 'none'; 
+        }
+
+        function clearGroupChat() {
+            if (!confirm("Are you sure you want to clear the group chat history?")) return;
+            fetch('/api/clear_chat', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({chat_id: activeGroupId}) });
+            groupHistory = [];
+            document.getElementById('group-messages').innerHTML = '<div style="text-align:center; color: #64748b; margin-top: 20px;">Group chat history cleared.</div>';
+        }
+
+        async function processGroupTurn(msg) {
+            showTypingIndicator('group-messages', 'Bots');
+            try {
+                const res = await fetch('/api/start_job', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ 
+                        type: 'group', group_id: activeGroupId, message: msg, 
+                        history: groupHistory.slice(0, -1), provider: currentProvider, model: currentModel 
+                    })
+                });
+                const { job_id } = await res.json();
+                activeGroupJobId = job_id;
+                
+                let renderedCount = 0;
+                const pollInterval = setInterval(async () => {
+                    if (job_id !== activeGroupJobId) { clearInterval(pollInterval); return; }
+                    try {
+                        const statusRes = await fetch(`/api/job_status/${job_id}`);
+                        const job = await statusRes.json();
+                        
+                        if (job.status === 'not_found') { clearInterval(pollInterval); return; }
+                        
+                        if (job.responses) {
+                            for (let i = renderedCount; i < job.responses.length; i++) {
+                                hideTypingIndicator();
+                                const r = job.responses[i];
+                                addMessage(r.response, r.char_name, r.image_url, false, 'group-messages', r.scene_image);
+                                groupHistory.push({role: 'assistant', name: r.char_name, content: r.response, scene_image: r.scene_image});
+                                renderedCount++;
+                                if (i < job.responses.length - 1 || job.status === 'running') {
+                                    showTypingIndicator('group-messages', 'Bots');
+                                }
+                            }
+                        }
+                        
+                        if (job.status === 'running' && job.current_bot && renderedCount === (job.responses ? job.responses.length : 0)) {
+                            let typingEl = document.getElementById('typing-indicator');
+                            if (!typingEl) { showTypingIndicator('group-messages', job.current_bot); } 
+                            else {
+                                const nameEl = typingEl.querySelector('.msg-name');
+                                if(nameEl) nameEl.innerText = job.current_bot;
+                            }
+                        }
+                        
+                        if (job.status === 'completed') {
+                            clearInterval(pollInterval); hideTypingIndicator(); activeGroupJobId = null;
+                        } else if (job.status === 'error') {
+                            clearInterval(pollInterval); hideTypingIndicator();
+                            addMessage(`[Error: ${job.error}]`, 'System', '', false, 'group-messages');
+                            activeGroupJobId = null;
+                        }
+                    } catch (e) {}
+                }, 300);
+            } catch(e) { hideTypingIndicator(); }
+        }
+
+        async function sendGroupChat() {
+    if(!currentModel) { alert("Set a model via the Settings tab first."); return; }
+    const input = document.getElementById('group-input');
+    const msg = input.value.trim(); if(!msg) return;
+    
+    const newIndex = groupHistory.length;
+    addMessage(msg, config.user_name || 'You', '', true, 'group-messages', null, newIndex);
+    groupHistory.push({role: 'user', name: config.user_name || 'You', content: msg});
+    input.value = '';
+    
+    await executeGroupJob(msg);
+}
+
+async function executeGroupJob(msg) {
+    showTypingIndicator('group-messages', 'Bots');
+    try {
+        const res = await fetch('/api/start_job', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ 
+                type: 'group', group_id: activeGroupId, message: msg, 
+                history: groupHistory.slice(0, -1), provider: currentProvider, model: currentModel 
+            })
+        });
+        const { job_id } = await res.json();
+        activeGroupJobId = job_id;
+        
+        let renderedCount = 0;
+        const pollInterval = setInterval(async () => {
+            if (job_id !== activeGroupJobId) { clearInterval(pollInterval); return; }
+            try {
+                const statusRes = await fetch(`/api/job_status/${job_id}`);
+                const job = await statusRes.json();
+                
+                if (job.status === 'not_found') { clearInterval(pollInterval); return; }
+                
+                if (job.responses) {
+                    for (let i = renderedCount; i < job.responses.length; i++) {
+                        hideTypingIndicator();
+                        const r = job.responses[i];
+                        addMessage(r.response, r.char_name, r.image_url, false, 'group-messages', r.scene_image, -1);
+                        groupHistory.push({role: 'assistant', name: r.char_name, content: r.response, scene_image: r.scene_image});
+                        renderedCount++;
+                        if (i < job.responses.length - 1 || job.status === 'running') {
+                            showTypingIndicator('group-messages', 'Bots');
+                        }
+                    }
+                }
+                
+                if (job.status === 'running' && job.current_bot && renderedCount === (job.responses ? job.responses.length : 0)) {
+                    let typingEl = document.getElementById('typing-indicator');
+                    if (!typingEl) { showTypingIndicator('group-messages', job.current_bot); } 
+                    else {
+                        const nameEl = typingEl.querySelector('.msg-name');
+                        if(nameEl) nameEl.innerText = job.current_bot;
+                    }
+                }
+                
+                if (job.status === 'completed') {
+                    clearInterval(pollInterval); hideTypingIndicator(); activeGroupJobId = null;
+                } else if (job.status === 'error') {
+                    clearInterval(pollInterval); hideTypingIndicator();
+                    addMessage(`[Error: ${job.error}]`, 'System', '', false, 'group-messages');
+                    activeGroupJobId = null;
+                }
+            } catch (e) {}
+        }, 300);
+    } catch(e) { hideTypingIndicator(); }
+}
+
+        async function saveKeys() {
+            const keys = {
+                openai_key: document.getElementById('key-openai').value, anthropic_key: document.getElementById('key-anthropic').value,
+                gemini_key: document.getElementById('key-gemini').value, deepseek_key: document.getElementById('key-deepseek').value,
+                qwen_key: document.getElementById('key-qwen').value
+            };
+            await fetch('/api/config', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(keys) });
+            Object.assign(config, keys); alert('API Keys Saved!'); fetchModelsSettings(); fetchImageModelsSettings();
+        }
+
+        async function savePersona() {
+            const personaUpdates = { user_name: document.getElementById('settings-user-name').value, user_persona: document.getElementById('settings-user-persona').value };
+            await fetch('/api/config', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(personaUpdates) });
+            Object.assign(config, personaUpdates); alert('Persona Saved!');
+        }
+        
+        async function saveImageSettings() {
+            const imageUpdates = {
+                narrative_gen_enabled: document.getElementById('settings-narrative-toggle').checked,
+                image_provider: document.getElementById('settings-image-provider-select').value,
+                image_model: document.getElementById('settings-image-model-select').value
+            };
+            await fetch('/api/config', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(imageUpdates) });
+            Object.assign(config, imageUpdates); alert('Image Settings Saved!');
+        }
+
+        document.getElementById('create-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                name: document.getElementById('c-name').value, age: document.getElementById('c-age').value,
+                personality: document.getElementById('c-personality').value, appearance: document.getElementById('c-appearance').value,
+                backstory: document.getElementById('c-backstory').value, greeting: document.getElementById('c-greeting').value,
+                image_url: document.getElementById('c-image').value
+            };
+            await fetch('/api/create_character', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
+            alert(`${data.name} created successfully!`); e.target.reset();
+        });
+
+        async function openChat(id) {
+            activeChatId = id;
+            const char = characters.find(c => c.id === id);
+            document.getElementById('chat-selection').style.display = 'none';
+            document.getElementById('chat-interface').style.display = 'flex';
+            document.getElementById('active-chat-name').innerText = char.name;
+            document.getElementById('active-chat-avatar').src = char.image_url;
+            const msgs = document.getElementById('chat-messages');
+            msgs.innerHTML = '';
+            try {
+                const res = await fetch(`/api/get_chat_history?chat_id=${id}`);
+                const data = await res.json();
+                chatHistory = data.messages || [];
+                if (chatHistory.length === 0) {
+                    addMessage(char.greeting, char.name, char.image_url, false, 'chat-messages');
+                    chatHistory.push({role: 'assistant', content: char.greeting});
+                    await fetch('/api/save_message', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({chat_id: id, role: 'assistant', content: char.greeting}) });
+                                } else {
+                    chatHistory.forEach((msg, index) => { // ✅ FIXED: Added 'index' parameter
+                        const isUser = msg.role === 'user';
+                        const name = isUser ? (msg.name || config.user_name || 'You') : (msg.name || char.name);
+                        const avatar = isUser ? '' : char.image_url;
+                        addMessage(msg.content, name, avatar, isUser, 'chat-messages', msg.scene_image, index); // ✅ Now passes valid index
+                    });
+                }
+            } catch(e) { console.error("Open chat fail", e); }
+        }
+
+        function backToList() { document.getElementById('chat-selection').style.display = 'block'; document.getElementById('chat-interface').style.display = 'none'; }
+
+        function addMessage(text, name, avatar, isUser, targetId, sceneImage = null, msgIndex = -1) {
+    const msgs = document.getElementById(targetId);
+    const div = document.createElement('div');
+    div.className = `msg ${isUser ? 'user' : ''}`;
+    if (msgIndex !== -1) div.id = `msg-${targetId}-${msgIndex}`;
+    
+    const displayName = name;
+    const avatarUrl = isUser ? `https://api.dicebear.com/7.x/identicon/svg?seed=${config.user_name || 'user'}` : avatar;
+    
+    let imgHtml = '';
+    if (sceneImage) imgHtml = `<img src="${sceneImage}" class="scene-image" alt="Narrative Scene">`;
+    
+    let actionsHtml = '';
+    if (isUser && msgIndex !== -1) {
+        actionsHtml = `
+            <div class="msg-actions">
+                <button class="msg-action-btn" onclick="startEditMessage(${msgIndex}, '${targetId}')" title="Edit & Regenerate">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                </button>
+            </div>
+        `;
+    }
+    
+    div.innerHTML = `<img src="${avatarUrl}" class="msg-avatar"><div><div class="msg-name">${displayName}</div><div class="msg-bubble">${text ? marked.parse(text) : ''}${imgHtml}</div>${actionsHtml}</div>`;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+    return div;
+}
+
+        function showTypingIndicator(targetId, botName = 'System') {
+            const msgs = document.getElementById(targetId);
+            const div = document.createElement('div');
+            div.id = 'typing-indicator';
+            div.className = 'msg';
+            div.innerHTML = `<img src="https://api.dicebear.com/7.x/bottts/svg?seed=system" class="msg-avatar"><div><div class="msg-name">${botName}</div><div class="msg-bubble typing-indicator"><span></span><span></span><span></span></div></div>`;
+            msgs.appendChild(div);
+            msgs.scrollTop = msgs.scrollHeight;
+        }
+
+        function hideTypingIndicator() { const el = document.getElementById('typing-indicator'); if (el) el.remove(); }
+        function startEditMessage(index, targetId) {
+    const history = targetId === 'chat-messages' ? chatHistory : groupHistory;
+    const msg = history[index];
+    if (!msg || msg.role !== 'user') return;
+
+    const div = document.getElementById(`msg-${targetId}-${index}`);
+    if (!div) return;
+
+    const bubble = div.querySelector('.msg-bubble');
+    div.dataset.originalHtml = bubble.innerHTML;
+    
+    bubble.innerHTML = `
+        <textarea class="edit-textarea">${msg.content}</textarea>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px;">
+            <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.85rem;" onclick="cancelEditMessage(${index}, '${targetId}')">Cancel</button>
+            <button class="btn btn-primary" style="padding: 6px 12px; font-size: 0.85rem;" onclick="saveAndRegenerate(${index}, '${targetId}')">Save & Regenerate</button>
+        </div>
+    `;
+    bubble.querySelector('.edit-textarea').focus();
+}
+
+function cancelEditMessage(index, targetId) {
+    const div = document.getElementById(`msg-${targetId}-${index}`);
+    if (div && div.dataset.originalHtml) {
+        div.querySelector('.msg-bubble').innerHTML = div.dataset.originalHtml;
+    }
+}
+
+async function saveAndRegenerate(index, targetId) {
+    const history = targetId === 'chat-messages' ? chatHistory : groupHistory;
+    const div = document.getElementById(`msg-${targetId}-${index}`);
+    const textarea = div.querySelector('.edit-textarea');
+    const newText = textarea.value.trim();
+    
+    if (!newText) { alert("Message cannot be empty."); return; }
+
+    const chatId = targetId === 'chat-messages' ? activeChatId : activeGroupId;
+    
+    // 1. Truncate backend history
+    try {
+        await fetch('/api/truncate_chat', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ chat_id: chatId, index: index })
+        });
+    } catch (e) { console.error("Failed to truncate backend history", e); }
+
+    // 2. Truncate local frontend history
+    if (targetId === 'chat-messages') chatHistory = chatHistory.slice(0, index);
+    else groupHistory = groupHistory.slice(0, index);
+
+    // 3. Remove all DOM elements after this message
+    const msgsContainer = document.getElementById(targetId);
+    let nextSibling = div.nextSibling;
+    while (nextSibling) {
+        let toRemove = nextSibling;
+        nextSibling = nextSibling.nextSibling;
+        msgsContainer.removeChild(toRemove);
+    }
+
+    // 4. Restore the bubble UI with the new text
+    const bubble = div.querySelector('.msg-bubble');
+    bubble.innerHTML = marked.parse(newText);
+    
+    // 5. Push the new edited message to local history
+    if (targetId === 'chat-messages') chatHistory.push({role: 'user', content: newText, name: config.user_name || 'You'});
+    else groupHistory.push({role: 'user', name: config.user_name || 'You', content: newText});
+
+    // 6. Trigger the AI to respond to the new context
+    if (targetId === 'chat-messages') await executeChatJob(newText);
+    else await executeGroupJob(newText);
+}
+        async function clearChat() {
+            if (!confirm("Are you sure you want to clear this chat history?")) return;
+            try {
+                await fetch('/api/clear_chat', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({chat_id: activeChatId}) });
+                chatHistory = [];
+                const msgs = document.getElementById('chat-messages');
+                msgs.innerHTML = '';
+                const char = characters.find(c => c.id === activeChatId);
+                if (char) {
+                    addMessage(char.greeting, char.name, char.image_url, false, 'chat-messages');
+                    chatHistory.push({role: 'assistant', content: char.greeting});
+                    await fetch('/api/save_message', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({chat_id: activeChatId, role: 'assistant', content: char.greeting}) });
+                }
+            } catch(e) { alert("Failed to clear chat."); }
+        }
+
+        async function sendChat() {
+    const input = document.getElementById('chat-input');
+    const msg = input.value.trim();
+    if(!msg) return;
+    if(!currentModel) { alert("Set a model via the Settings tab first!"); return; }
+    
+    const newIndex = chatHistory.length;
+    addMessage(msg, config.user_name || 'You', '', true, 'chat-messages', null, newIndex);
+    chatHistory.push({role: 'user', content: msg, name: config.user_name || 'You'});
+    input.value = '';
+    
+    await executeChatJob(msg);
+}
+
+async function executeChatJob(msg) {
+    showTypingIndicator('chat-messages');
+    try {
+        const res = await fetch('/api/start_job', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ 
+                type: 'chat', chat_id: activeChatId, char_id: activeChatId, message: msg, 
+                history: chatHistory.slice(0, -1), provider: currentProvider, model: currentModel 
+            })
+        });
+        const { job_id } = await res.json();
+        activeChatJobId = job_id;
+        
+        const char = characters.find(c => c.id === activeChatId);
+        let aiMsgDiv = null; let bubble = null; let lastText = '';
+        
+        const pollInterval = setInterval(async () => {
+            if (job_id !== activeChatJobId) { clearInterval(pollInterval); return; }
+            try {
+                const statusRes = await fetch(`/api/job_status/${job_id}`);
+                const job = await statusRes.json();
+                if (job.status === 'not_found') { clearInterval(pollInterval); return; }
+
+                if (job.text && job.text !== lastText) {
+                    lastText = job.text;
+                    if (!aiMsgDiv) {
+                        hideTypingIndicator();
+                        aiMsgDiv = addMessage('', char.name, char.image_url, false, 'chat-messages', job.scene_image, -1);
+                        bubble = aiMsgDiv.querySelector('.msg-bubble');
+                    }
+                    bubble.innerHTML = marked.parse(lastText);
+                    if (job.scene_image && !aiMsgDiv.querySelector('.scene-image')) {
+                        const img = document.createElement('img');
+                        img.src = job.scene_image; img.className = 'scene-image'; img.alt = 'Narrative Scene';
+                        bubble.appendChild(img);
+                    }
+                    document.getElementById('chat-messages').scrollTop = document.getElementById('chat-messages').scrollHeight;
+                }
+                
+                if (job.status === 'completed') {
+                    clearInterval(pollInterval); hideTypingIndicator();
+                    if (lastText.trim() !== '') {
+                        chatHistory.push({role: 'assistant', content: lastText, name: char.name, scene_image: job.scene_image});
+                        if (job.scene_image && aiMsgDiv && !aiMsgDiv.querySelector('.scene-image')) {
+                            bubble = aiMsgDiv.querySelector('.msg-bubble'); bubble.innerHTML = marked.parse(lastText);
+                            const img = document.createElement('img'); img.src = job.scene_image; img.className = 'scene-image'; img.alt = 'Narrative Scene';
+                            bubble.appendChild(img);
+                        }
+                    } else if (!aiMsgDiv) { addMessage('[No response received]', 'System', '', false, 'chat-messages'); }
+                    activeChatJobId = null;
+                } else if (job.status === 'error') {
+                    clearInterval(pollInterval); hideTypingIndicator();
+                    addMessage(`[Error: ${job.error}]`, 'System', '', false, 'chat-messages'); activeChatJobId = null;
+                }
+            } catch (e) { console.error("Polling error", e); }
+        }, 200);
+    } catch (err) { hideTypingIndicator(); addMessage("[Connection Error]", 'System', '', false, 'chat-messages'); }
+}
+
+        async function fetchModelsSettings() {
+            const provider = document.getElementById('settings-provider-select').value;
+            const keyInput = document.getElementById(`key-${provider}`);
+            const apiKey = keyInput ? keyInput.value : config[`${provider}_key`];
+            const select = document.getElementById('settings-model-select');
+            if(!apiKey) { select.innerHTML = '<option value="">No API Key Set (Save Keys first)</option>'; return; }
+            select.innerHTML = '<option value="">Fetching...</option>';
+            try {
+                const res = await fetch('/api/fetch_models', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({provider, api_key: apiKey}) });
+                const data = await res.json();
+                if(data.models) { select.innerHTML = data.models.map(m => `<option value="${m}" ${m === currentModel ? 'selected' : ''}>${m}</option>`).join(''); } 
+                else { select.innerHTML = `<option value="">${data.error || 'Error fetching'}</option>`; }
+            } catch(e) { select.innerHTML = '<option value="">Network Error</option>'; }
+        }
+        
+        async function fetchImageModelsSettings() {
+            const provider = document.getElementById('settings-image-provider-select').value;
+            const keyInput = document.getElementById(`key-${provider}`);
+            const apiKey = keyInput ? keyInput.value : config[`${provider}_key`];
+            const select = document.getElementById('settings-image-model-select');
+            if(!apiKey) { select.innerHTML = '<option value="">No API Key Set (Save Keys first)</option>'; return; }
+            select.innerHTML = '<option value="">Fetching...</option>';
+            try {
+                const res = await fetch('/api/fetch_image_models', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({provider, api_key: apiKey}) });
+                const data = await res.json();
+                if(data.models && data.models.length > 0) { 
+                    select.innerHTML = data.models.map(m => `<option value="${m}" ${m === config.image_model ? 'selected' : ''}>${m}</option>`).join(''); 
+                } else { select.innerHTML = `<option value="">${data.error || 'No image models found'}</option>`; }
+            } catch(e) { select.innerHTML = '<option value="">Network Error</option>'; }
+        }
+
+        async function saveDefaultModel() {
+            const selectedProvider = document.getElementById('settings-provider-select').value;
+            const selectedModel = document.getElementById('settings-model-select').value;
+            if (!selectedModel) { alert("Please select a valid model."); return; }
+            const modelUpdated = await setModel(selectedProvider, selectedModel);
+            if (modelUpdated) { alert(`Default model successfully set to ${currentModel}!`); }
+        }
+
+        async function setModel(provider, model) {
+            if (!provider || !model) return false;
+            try {
+                const res = await fetch('/api/set_model', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ provider: provider, model: model })
+                });
+                const data = await res.json();
+                if (data.status === "success") {
+                    currentProvider = data.provider; currentModel = data.model;
+                    config.default_provider = data.provider; config.default_model = data.model;
+                    return true;
+                } else { throw new Error(data.error || "Unknown backend error"); }
+            } catch (error) { alert("Failed to lock in the new model."); return false; }
+        }
+
+        async function deleteCharacter(id) {
+            if (!confirm("Are you sure you want to delete this character and their chat history?")) return;
+            try {
+                await fetch('/api/delete_character', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: id}) });
+                await loadCharacters(); loadChatList();
+            } catch(e) { alert("Failed to delete character."); }
+        }
+
+        async function deleteGroup(id) {
+            if (!confirm("Are you sure you want to delete this group and its chat history?")) return;
+            try {
+                await fetch('/api/delete_group', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: id}) });
+                await loadGroupsList();
+            } catch(e) { alert("Failed to delete group."); }
+        }
+
+        initApp();
+    </script>
+</body>
+</html>
